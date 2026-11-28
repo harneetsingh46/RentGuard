@@ -546,7 +546,7 @@ const OwnerProfile = () => {
           {/* Footer Note */}
           <div className="border-t border-neutral-100 bg-neutral-50 px-6 py-4 dark:border-neutral-800 dark:bg-[#1d1d1d] sm:px-8">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Account numbers are encrypted with AES-256-GCM. Only masked details are ever displayed.
+              Only masked account details are ever displayed. Full account numbers are kept confidential.
             </p>
           </div>
         </section>

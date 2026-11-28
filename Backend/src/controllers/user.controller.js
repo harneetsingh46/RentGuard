@@ -7,7 +7,6 @@ import genToken from "../utils/genToken.js";
 
 import { OTP_CONFIG } from "../config/policy.js";
 import { sendOtpEmail, sendSignupEmails } from "../utils/email.js";
-import { encrypt } from "../utils/crypto.js";
 
 // HELPERS
 
@@ -881,7 +880,7 @@ export const saveBankAccount = async (req, res) => {
     }
 
     const user = await User.findById(req.user._id).select(
-      "+bankDetails.accountNumberEncrypted",
+      "+bankDetails.accountNumber",
     );
 
     if (!user) {
@@ -891,7 +890,7 @@ export const saveBankAccount = async (req, res) => {
     }
 
     const hasExistingNumber = Boolean(
-      user.bankDetails?.accountNumberEncrypted,
+      user.bankDetails?.accountNumber,
     );
     const rawAccountNumber =
       typeof accountNumber === "string" ? accountNumber.trim() : "";
@@ -900,11 +899,11 @@ export const saveBankAccount = async (req, res) => {
         ? confirmAccountNumber.trim()
         : "";
 
-    let encryptedAccountNumber = user.bankDetails?.accountNumberEncrypted;
+    let finalAccountNumber = user.bankDetails?.accountNumber;
     let last4 = user.bankDetails?.accountNumberLast4;
 
     if (!rawAccountNumber) {
-      // If not sent on update, keep existing encrypted number
+      // If not sent on update, keep existing account number
       if (!hasExistingNumber) {
         return res.status(400).json({
           message: "Account number is required",
@@ -925,7 +924,7 @@ export const saveBankAccount = async (req, res) => {
         });
       }
 
-      encryptedAccountNumber = encrypt(rawAccountNumber);
+      finalAccountNumber = rawAccountNumber;
       last4 = rawAccountNumber.slice(-4);
     }
 
@@ -936,7 +935,7 @@ export const saveBankAccount = async (req, res) => {
       accountHolderName: trimmedHolderName,
       bankName: trimmedBankName,
       ifscCode: trimmedIfsc,
-      accountNumberEncrypted: encryptedAccountNumber,
+      accountNumber: finalAccountNumber,
       accountNumberLast4: last4,
       addedAt,
       updatedAt: now,

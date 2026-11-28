@@ -21,7 +21,7 @@ const bankDetailsSchema = new mongoose.Schema(
       match: /^[A-Z]{4}0[A-Z0-9]{6}$/,
     },
 
-    accountNumberEncrypted: {
+    accountNumber: {
       type: String,
       select: false,
     },

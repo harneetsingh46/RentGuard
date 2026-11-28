@@ -611,7 +611,6 @@ MONGO_URL=your_mongodb_connection_string
 
 JWT_SECRET_KEY=your_jwt_secret
 OTP_SECRET_KEY=your_otp_secret
-BANK_ENCRYPTION_KEY=your_32_byte_hex_or_base64_encryption_key
 
 BREVO_API_KEY=your_brevo_api_key
 BREVO_FROM_EMAIL=your_verified_sender_email
@@ -896,7 +895,7 @@ RentGuard includes the following security mechanisms:
 - File upload size and type validation.
 - Session invalidation.
 - Restricted access to tenant and property documents.
-- Bank account numbers are encrypted at rest using AES-256-GCM with authenticated encryption. Full account numbers are never logged or exposed; only a masked value (e.g. `XXXXXX1234`) is ever returned in API responses.
+- Bank account numbers are excluded from normal queries (select: false). Full account numbers are never logged or exposed; only a masked value (e.g. `XXXXXX1234`) is ever returned in API responses.
 - Aadhaar numbers are excluded or masked in most API responses (encryption at rest is planned).
 - CORS restricted to the configured frontend origins.
 
