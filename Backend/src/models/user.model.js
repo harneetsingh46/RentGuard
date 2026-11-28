@@ -1,5 +1,49 @@
 import mongoose from "mongoose";
 
+const bankDetailsSchema = new mongoose.Schema(
+  {
+    accountHolderName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    bankName: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    ifscCode: {
+      type: String,
+      uppercase: true,
+      trim: true,
+      match: /^[A-Z]{4}0[A-Z0-9]{6}$/,
+    },
+
+    accountNumberEncrypted: {
+      type: String,
+      select: false,
+    },
+
+    accountNumberLast4: {
+      type: String,
+      trim: true,
+    },
+
+    addedAt: {
+      type: Date,
+      default: Date.now,
+    },
+
+    updatedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false },
+);
+
 const userSchema = new mongoose.Schema(
   {
     username: {
@@ -90,6 +134,17 @@ const userSchema = new mongoose.Schema(
     tokenVersion: {
       type: Number,
       default: 0,
+    },
+
+    // Bank Account Details for Owners
+    hasBankAccount: {
+      type: Boolean,
+      default: false,
+    },
+
+    bankDetails: {
+      type: bankDetailsSchema,
+      default: null,
     },
   },
   { timestamps: true },

@@ -7,6 +7,7 @@ import genToken from "../utils/genToken.js";
 
 import { OTP_CONFIG } from "../config/policy.js";
 import { sendOtpEmail, sendSignupEmails } from "../utils/email.js";
+import { encrypt } from "../utils/crypto.js";
 
 // HELPERS
 
@@ -553,12 +554,15 @@ export const verifyOtp = async (req, res) => {
           email: account.email,
           phone: account.phone,
           role: selectedRole,
-
           ...(selectedRole === "owner"
             ? {
                 verificationStatus: account.verificationStatus || "pending",
                 verificationRejectionReason:
                   account.verificationRejectionReason || null,
+                hasBankAccount: !!account.hasBankAccount,
+                bankAccountMasked: account.bankDetails?.accountNumberLast4
+                  ? `XXXXXX${account.bankDetails.accountNumberLast4}`
+                  : null,
               }
             : {}),
         },
@@ -596,6 +600,10 @@ export const getUser = async (req, res) => {
               verificationStatus: user.verificationStatus || "pending",
               verificationRejectionReason:
                 user.verificationRejectionReason || null,
+              hasBankAccount: !!user.hasBankAccount,
+              bankAccountMasked: user.bankDetails?.accountNumberLast4
+                ? `XXXXXX${user.bankDetails.accountNumberLast4}`
+                : null,
             }
           : {
               contactVerified: user.contactVerified,
@@ -610,9 +618,8 @@ export const getUser = async (req, res) => {
     });
   }
 };
-// --------------------------------------------------
+
 // LOGOUT CURRENT DEVICE
-// --------------------------------------------------
 
 export const logout = async (req, res) => {
   try {
@@ -763,6 +770,197 @@ export const updateProfile = async (req, res) => {
 
     return res.status(500).json({
       message: "Failed to update profile",
+    });
+  }
+};
+
+// GET /user/bank-account
+export const getBankAccount = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    if (
+      !user.hasBankAccount ||
+      !user.bankDetails ||
+      !user.bankDetails.accountHolderName
+    ) {
+      return res.status(200).json({
+        message: "Bank account fetched successfully",
+        data: null,
+      });
+    }
+
+    const {
+      accountHolderName,
+      bankName,
+      ifscCode,
+      accountNumberLast4,
+      addedAt,
+    } = user.bankDetails;
+
+    return res.status(200).json({
+      message: "Bank account fetched successfully",
+      data: {
+        accountHolderName,
+        bankName: bankName || "",
+        ifscCode,
+        accountNumberMasked: accountNumberLast4
+          ? `XXXXXX${accountNumberLast4}`
+          : "XXXXXX",
+        addedAt,
+      },
+    });
+  } catch (error) {
+    console.error("Get bank account error:", error.message);
+    return res.status(500).json({
+      message: "Unable to fetch bank account details",
+    });
+  }
+};
+
+// PUT /user/bank-account
+export const saveBankAccount = async (req, res) => {
+  try {
+    const {
+      accountHolderName,
+      bankName,
+      accountNumber,
+      confirmAccountNumber,
+      ifscCode,
+    } = req.body;
+
+    // Validate accountHolderName: 3 to 60 chars, letters, spaces, dots only
+    if (typeof accountHolderName !== "string" || !accountHolderName.trim()) {
+      return res.status(400).json({
+        message: "Account holder name is required",
+      });
+    }
+
+    const trimmedHolderName = accountHolderName.trim();
+    if (!/^[a-zA-Z\s.]{3,60}$/.test(trimmedHolderName)) {
+      return res.status(400).json({
+        message:
+          "Account holder name must be 3 to 60 characters and contain only letters, spaces, and dots",
+      });
+    }
+
+    // Validate ifscCode: /^[A-Z]{4}0[A-Z0-9]{6}$/ (uppercase before checking)
+    if (typeof ifscCode !== "string" || !ifscCode.trim()) {
+      return res.status(400).json({
+        message: "IFSC code is required",
+      });
+    }
+
+    const trimmedIfsc = ifscCode.trim().toUpperCase();
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(trimmedIfsc)) {
+      return res.status(400).json({
+        message: "Please enter a valid IFSC code (e.g., HDFC0001234)",
+      });
+    }
+
+    // Validate bankName: optional, max 60 chars
+    let trimmedBankName = "";
+    if (bankName !== undefined && bankName !== null && bankName !== "") {
+      if (typeof bankName !== "string") {
+        return res.status(400).json({
+          message: "Bank name must be a string",
+        });
+      }
+      trimmedBankName = bankName.trim();
+      if (trimmedBankName.length > 60) {
+        return res.status(400).json({
+          message: "Bank name cannot exceed 60 characters",
+        });
+      }
+    }
+
+    const user = await User.findById(req.user._id).select(
+      "+bankDetails.accountNumberEncrypted",
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    const hasExistingNumber = Boolean(
+      user.bankDetails?.accountNumberEncrypted,
+    );
+    const rawAccountNumber =
+      typeof accountNumber === "string" ? accountNumber.trim() : "";
+    const rawConfirmAccountNumber =
+      typeof confirmAccountNumber === "string"
+        ? confirmAccountNumber.trim()
+        : "";
+
+    let encryptedAccountNumber = user.bankDetails?.accountNumberEncrypted;
+    let last4 = user.bankDetails?.accountNumberLast4;
+
+    if (!rawAccountNumber) {
+      // If not sent on update, keep existing encrypted number
+      if (!hasExistingNumber) {
+        return res.status(400).json({
+          message: "Account number is required",
+        });
+      }
+    } else {
+      // Validate accountNumber: digits only, 9 to 18 digits
+      if (!/^\d{9,18}$/.test(rawAccountNumber)) {
+        return res.status(400).json({
+          message: "Account number must contain between 9 and 18 digits",
+        });
+      }
+
+      // confirmAccountNumber must equal accountNumber
+      if (rawAccountNumber !== rawConfirmAccountNumber) {
+        return res.status(400).json({
+          message: "Account numbers do not match",
+        });
+      }
+
+      encryptedAccountNumber = encrypt(rawAccountNumber);
+      last4 = rawAccountNumber.slice(-4);
+    }
+
+    const now = new Date();
+    const addedAt = user.bankDetails?.addedAt || now;
+
+    user.bankDetails = {
+      accountHolderName: trimmedHolderName,
+      bankName: trimmedBankName,
+      ifscCode: trimmedIfsc,
+      accountNumberEncrypted: encryptedAccountNumber,
+      accountNumberLast4: last4,
+      addedAt,
+      updatedAt: now,
+    };
+
+    user.hasBankAccount = true;
+    await user.save();
+
+    const accountNumberMasked = last4 ? `XXXXXX${last4}` : "XXXXXX";
+
+    return res.status(200).json({
+      message: "Bank account saved successfully",
+      data: {
+        accountHolderName: user.bankDetails.accountHolderName,
+        bankName: user.bankDetails.bankName,
+        ifscCode: user.bankDetails.ifscCode,
+        accountNumberMasked,
+        addedAt: user.bankDetails.addedAt,
+      },
+    });
+  } catch (error) {
+    console.error("Save bank account error:", error.message);
+    return res.status(500).json({
+      message: "Unable to save bank account details",
     });
   }
 };

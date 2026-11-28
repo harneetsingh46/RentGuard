@@ -74,3 +74,17 @@ export const registerIpLimiter = rateLimit({
     message: "Too many registration attempts. Please try again later.",
   },
 });
+
+// Maximum 10 bank account updates per 15 minutes per user
+export const bankAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => {
+    return req.user?._id?.toString() || ipKeyGenerator(req.ip);
+  },
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    message: "Too many bank account updates. Please try again after 15 minutes.",
+  },
+});

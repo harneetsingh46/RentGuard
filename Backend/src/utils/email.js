@@ -34,7 +34,10 @@ const escapeHtml = (value = "") =>
 
 const LOGIN_URL = "https://rent-guard-1.vercel.app/login";
 const getLoginUrl = () => LOGIN_URL;
-const loginButtonHtml = () => { const url = getLoginUrl(); return `<div style="text-align:center;margin:24px 0;"><a href="${url}" style="background:#facc15;color:#111827;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block;">Log in to RentGuard</a></div><p style="font-size:13px;color:#6b7280;">Or open this link: <a href="${url}">${url}</a></p>`; };
+const loginButtonHtml = () => {
+  const url = getLoginUrl();
+  return `<div style="text-align:center;margin:24px 0;"><a href="${url}" style="background:#facc15;color:#111827;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block;">Log in to RentGuard</a></div><p style="font-size:13px;color:#6b7280;">Or open this link: <a href="${url}">${url}</a></p>`;
+};
 
 const sendEmail = async ({
   to,
@@ -852,12 +855,7 @@ RentGuard Support Team
  * - Admin notification is mandatory: throws on failure so the error is reported.
  * - Sender confirmation is best-effort: failure is logged without rejecting the enquiry.
  */
-export const sendContactEmail = async ({
-  name,
-  email,
-  topic,
-  message,
-}) => {
+export const sendContactEmail = async ({ name, email, topic, message }) => {
   const submittedAt = formatSubmissionDate();
 
   // 1. Send admin notification email (fails if this fails)
@@ -1070,7 +1068,6 @@ export const sendSignupEmails = async ({
 
   return results;
 };
-
 
 // OWNER APPROVAL CONFIRMATION EMAIL
 

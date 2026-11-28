@@ -24,6 +24,12 @@ const OwnerLayout = () => {
   const { user } = useAuth();
 
   const isApproved = user?.verificationStatus === "approved";
+  const showBankBanner = Boolean(
+    user &&
+      user.role === "owner" &&
+      user.verificationStatus === "approved" &&
+      user.hasBankAccount === false,
+  );
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isActionsOpen, setIsActionsOpen] = useState(false);
@@ -286,6 +292,31 @@ const OwnerLayout = () => {
 
         {/* ================= PAGE CONTENT ================= */}
         <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-[#f2f2f1] dark:bg-[#101010]">
+          {showBankBanner && (
+            <div className="mx-4 mt-4 sm:mx-6 sm:mt-6 lg:mx-8">
+              <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-[#f9c83d] bg-[#f9c83d]/15 p-4 text-[#171717] dark:text-[#F1F0ED] sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#f9c83d] text-black">
+                    <Wallet size={20} />
+                  </div>
+                  <p className="text-sm font-medium sm:text-base">
+                    Add your bank account to receive rent payments.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate("/owner/profile", {
+                      state: { openBankModal: true },
+                    })
+                  }
+                  className="inline-flex shrink-0 items-center justify-center rounded-sm bg-[#f9c83d] px-4 py-2 text-sm font-semibold text-black transition hover:bg-[#edbb2e]"
+                >
+                  Add bank account
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
