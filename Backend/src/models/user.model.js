@@ -23,11 +23,6 @@ const bankDetailsSchema = new mongoose.Schema(
 
     accountNumber: {
       type: String,
-      select: false,
-    },
-
-    accountNumberLast4: {
-      type: String,
       trim: true,
     },
 

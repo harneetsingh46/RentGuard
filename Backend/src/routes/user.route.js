@@ -30,7 +30,7 @@ router.put("/update-profile", protect, isOwner, updateProfile);
  *       - cookieAuth: []
  *     responses:
  *       200:
- *         description: Masked bank account details or null
+ *         description: Bank account details or null
  *         content:
  *           application/json:
  *             schema:
@@ -48,7 +48,7 @@ router.put("/update-profile", protect, isOwner, updateProfile);
  *                       type: string
  *                     ifscCode:
  *                       type: string
- *                     accountNumberMasked:
+ *                     accountNumber:
  *                       type: string
  *                     addedAt:
  *                       type: string

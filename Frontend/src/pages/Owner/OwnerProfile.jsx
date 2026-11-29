@@ -203,8 +203,8 @@ const OwnerProfile = () => {
     setBankFormData({
       accountHolderName: bankAccount?.accountHolderName || "",
       bankName: bankAccount?.bankName || "",
-      accountNumber: "",
-      confirmAccountNumber: "",
+      accountNumber: bankAccount?.accountNumber || "",
+      confirmAccountNumber: bankAccount?.accountNumber || "",
       ifscCode: bankAccount?.ifscCode || "",
     });
     setBankFieldErrors({});
@@ -271,29 +271,17 @@ const OwnerProfile = () => {
     const acc = bankFormData.accountNumber.trim();
     const confirmAcc = bankFormData.confirmAccountNumber.trim();
 
-    if (!hasBankAccount) {
-      if (!acc) {
-        errors.accountNumber = "Account number is required.";
-      } else if (!/^\d{9,18}$/.test(acc)) {
-        errors.accountNumber =
-          "Account number must contain between 9 and 18 digits.";
-      }
+    if (!acc) {
+      errors.accountNumber = "Account number is required.";
+    } else if (!/^\d{9,18}$/.test(acc)) {
+      errors.accountNumber =
+        "Account number must contain between 9 and 18 digits.";
+    }
 
-      if (!confirmAcc) {
-        errors.confirmAccountNumber = "Please confirm the account number.";
-      } else if (acc !== confirmAcc) {
-        errors.confirmAccountNumber = "Account numbers do not match.";
-      }
-    } else {
-      if (acc) {
-        if (!/^\d{9,18}$/.test(acc)) {
-          errors.accountNumber =
-            "Account number must contain between 9 and 18 digits.";
-        }
-        if (acc !== confirmAcc) {
-          errors.confirmAccountNumber = "Account numbers do not match.";
-        }
-      }
+    if (!confirmAcc) {
+      errors.confirmAccountNumber = "Please confirm the account number.";
+    } else if (acc !== confirmAcc) {
+      errors.confirmAccountNumber = "Account numbers do not match.";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -321,7 +309,6 @@ const OwnerProfile = () => {
       setUser((prev) => ({
         ...prev,
         hasBankAccount: true,
-        bankAccountMasked: data.accountNumberMasked,
       }));
 
       notify.success("Bank account saved successfully.");
@@ -506,9 +493,7 @@ const OwnerProfile = () => {
                     Account Number
                   </p>
                   <p className="mt-2 font-medium tracking-wider">
-                    {bankAccount?.accountNumberMasked ||
-                      user?.bankAccountMasked ||
-                      "—"}
+                    {bankAccount?.accountNumber || "—"}
                   </p>
                 </div>
 
@@ -546,7 +531,7 @@ const OwnerProfile = () => {
           {/* Footer Note */}
           <div className="border-t border-neutral-100 bg-neutral-50 px-6 py-4 dark:border-neutral-800 dark:bg-[#1d1d1d] sm:px-8">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Only masked account details are ever displayed. Full account numbers are kept confidential.
+              Your bank account details are used to receive rental payments.
             </p>
           </div>
         </section>
@@ -813,30 +798,19 @@ const OwnerProfile = () => {
 
               {/* Account Number */}
               <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="accountNumber" className={labelClass}>
-                    Account Number {!hasBankAccount && <span className="text-red-500">*</span>}
-                  </label>
-                  {hasBankAccount && (
-                    <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Leave blank to keep current number
-                    </span>
-                  )}
-                </div>
+                <label htmlFor="accountNumber" className={labelClass}>
+                  Account Number <span className="text-red-500">*</span>
+                </label>
                 <input
                   id="accountNumber"
                   name="accountNumber"
-                  type="password"
+                  type="text"
                   inputMode="numeric"
-                  autoComplete="off"
                   value={bankFormData.accountNumber}
                   onChange={handleBankChange}
                   className={inputClass}
-                  placeholder={
-                    hasBankAccount
-                      ? "••••••••••••"
-                      : "Enter 9-18 digit account number"
-                  }
+                  placeholder="Enter 9-18 digit account number"
+                  required
                 />
                 {bankFieldErrors.accountNumber && (
                   <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
@@ -848,18 +822,18 @@ const OwnerProfile = () => {
               {/* Confirm Account Number */}
               <div>
                 <label htmlFor="confirmAccountNumber" className={labelClass}>
-                  Confirm Account Number {!hasBankAccount && <span className="text-red-500">*</span>}
+                  Confirm Account Number <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="confirmAccountNumber"
                   name="confirmAccountNumber"
-                  type="password"
+                  type="text"
                   inputMode="numeric"
-                  autoComplete="off"
                   value={bankFormData.confirmAccountNumber}
                   onChange={handleBankChange}
                   className={inputClass}
                   placeholder="Re-enter account number"
+                  required
                 />
                 {bankFieldErrors.confirmAccountNumber && (
                   <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">

@@ -24,11 +24,15 @@ const OwnerLayout = () => {
   const { user } = useAuth();
 
   const isApproved = user?.verificationStatus === "approved";
+  const isBannerPage =
+    location.pathname === "/owner/dashboard" ||
+    location.pathname === "/owner/bill";
   const showBankBanner = Boolean(
     user &&
       user.role === "owner" &&
-      user.verificationStatus === "approved" &&
-      user.hasBankAccount === false,
+      isApproved &&
+      user.hasBankAccount === false &&
+      isBannerPage,
   );
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);

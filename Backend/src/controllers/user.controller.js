@@ -559,9 +559,6 @@ export const verifyOtp = async (req, res) => {
                 verificationRejectionReason:
                   account.verificationRejectionReason || null,
                 hasBankAccount: !!account.hasBankAccount,
-                bankAccountMasked: account.bankDetails?.accountNumberLast4
-                  ? `XXXXXX${account.bankDetails.accountNumberLast4}`
-                  : null,
               }
             : {}),
         },
@@ -600,9 +597,6 @@ export const getUser = async (req, res) => {
               verificationRejectionReason:
                 user.verificationRejectionReason || null,
               hasBankAccount: !!user.hasBankAccount,
-              bankAccountMasked: user.bankDetails?.accountNumberLast4
-                ? `XXXXXX${user.bankDetails.accountNumberLast4}`
-                : null,
             }
           : {
               contactVerified: user.contactVerified,
@@ -799,7 +793,7 @@ export const getBankAccount = async (req, res) => {
       accountHolderName,
       bankName,
       ifscCode,
-      accountNumberLast4,
+      accountNumber,
       addedAt,
     } = user.bankDetails;
 
@@ -809,9 +803,7 @@ export const getBankAccount = async (req, res) => {
         accountHolderName,
         bankName: bankName || "",
         ifscCode,
-        accountNumberMasked: accountNumberLast4
-          ? `XXXXXX${accountNumberLast4}`
-          : "XXXXXX",
+        accountNumber: accountNumber || "",
         addedAt,
       },
     });
@@ -879,9 +871,7 @@ export const saveBankAccount = async (req, res) => {
       }
     }
 
-    const user = await User.findById(req.user._id).select(
-      "+bankDetails.accountNumber",
-    );
+    const user = await User.findById(req.user._id);
 
     if (!user) {
       return res.status(404).json({
@@ -889,9 +879,7 @@ export const saveBankAccount = async (req, res) => {
       });
     }
 
-    const hasExistingNumber = Boolean(
-      user.bankDetails?.accountNumber,
-    );
+    const hasExistingNumber = Boolean(user.bankDetails?.accountNumber);
     const rawAccountNumber =
       typeof accountNumber === "string" ? accountNumber.trim() : "";
     const rawConfirmAccountNumber =
@@ -900,7 +888,6 @@ export const saveBankAccount = async (req, res) => {
         : "";
 
     let finalAccountNumber = user.bankDetails?.accountNumber;
-    let last4 = user.bankDetails?.accountNumberLast4;
 
     if (!rawAccountNumber) {
       // If not sent on update, keep existing account number
@@ -925,7 +912,6 @@ export const saveBankAccount = async (req, res) => {
       }
 
       finalAccountNumber = rawAccountNumber;
-      last4 = rawAccountNumber.slice(-4);
     }
 
     const now = new Date();
@@ -936,7 +922,6 @@ export const saveBankAccount = async (req, res) => {
       bankName: trimmedBankName,
       ifscCode: trimmedIfsc,
       accountNumber: finalAccountNumber,
-      accountNumberLast4: last4,
       addedAt,
       updatedAt: now,
     };
@@ -944,15 +929,13 @@ export const saveBankAccount = async (req, res) => {
     user.hasBankAccount = true;
     await user.save();
 
-    const accountNumberMasked = last4 ? `XXXXXX${last4}` : "XXXXXX";
-
     return res.status(200).json({
       message: "Bank account saved successfully",
       data: {
         accountHolderName: user.bankDetails.accountHolderName,
         bankName: user.bankDetails.bankName,
         ifscCode: user.bankDetails.ifscCode,
-        accountNumberMasked,
+        accountNumber: user.bankDetails.accountNumber,
         addedAt: user.bankDetails.addedAt,
       },
     });
