@@ -102,6 +102,15 @@ const TenantDashboard = () => {
 
   useEffect(() => {
     fetchDashboardData();
+
+    const handleFocus = () => {
+      fetchDashboardData();
+    };
+
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
   }, []);
 
   const todayStr = (() => {

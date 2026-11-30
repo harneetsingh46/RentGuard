@@ -53,6 +53,40 @@ export const expireStaleMoveOut = async (tenantId, session = null) => {
   return tenant;
 };
 
+const sanitizeActiveTenantRecord = async (tenant, session = null) => {
+  if (!tenant) return tenant;
+
+  const hasTenancyDetails =
+    tenant.owner !== null ||
+    tenant.property !== null ||
+    tenant.unit !== null ||
+    tenant.moveInDate !== null ||
+    tenant.moveOutDate !== null ||
+    tenant.moveOutRequest?.status !== "none";
+
+  if (hasTenancyDetails) {
+    tenant.owner = null;
+    tenant.property = null;
+    tenant.unit = null;
+    tenant.moveInDate = null;
+    tenant.moveOutDate = null;
+    if (!tenant.moveOutRequest) {
+      tenant.moveOutRequest = {};
+    }
+    tenant.moveOutRequest.status = "none";
+    tenant.moveOutRequest.requestedAt = null;
+    tenant.moveOutRequest.expiresAt = null;
+    tenant.moveOutRequest.requestedMoveOutDate = null;
+    tenant.moveOutRequest.reviewedAt = null;
+    tenant.moveOutRequest.rejectionReason = "";
+
+    const saveOptions = session ? { session } : {};
+    await tenant.save(saveOptions);
+  }
+
+  return tenant;
+};
+
 /**
  * Creates a fresh blank active Tenant account for a moved-out tenant,
  * or reuses an existing active tenant record if one already exists
@@ -85,7 +119,7 @@ export const createFreshTenantAfterMoveOut = async (oldTenant, session = null) =
     const existingActive = await existingActiveQuery;
 
     if (existingActive) {
-      return existingActive;
+      return await sanitizeActiveTenantRecord(existingActive, session);
     }
   }
 
@@ -128,7 +162,7 @@ export const createFreshTenantAfterMoveOut = async (oldTenant, session = null) =
       if (session) fallbackQuery.session(session);
       const fallback = await fallbackQuery;
       if (fallback) {
-        return fallback;
+        return await sanitizeActiveTenantRecord(fallback, session);
       }
     }
     throw error;

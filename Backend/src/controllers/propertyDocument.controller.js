@@ -475,9 +475,10 @@ export const getPropertyDocumentDownloadUrl = async (req, res) => {
         _id: documentId,
         property: property._id,
       });
-    } else if (req.user.role === "tenant") {
+    } else if (req.authRole === "tenant" || req.user.role === "tenant") {
       const tenant = await Tenant.findOne({
-        user: req.user._id,
+        _id: req.user._id,
+        isActive: true,
       });
 
       if (
