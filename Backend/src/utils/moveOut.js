@@ -52,3 +52,85 @@ export const expireStaleMoveOut = async (tenantId, session = null) => {
 
   return tenant;
 };
+
+/**
+ * Creates a fresh blank active Tenant account for a moved-out tenant,
+ * or reuses an existing active tenant record if one already exists
+ * for the same email, phone, or aadhaarNumber.
+ *
+ * @param {Document|Object} oldTenant
+ * @param {mongoose.ClientSession|null} [session=null]
+ * @returns {Promise<Document>}
+ */
+export const createFreshTenantAfterMoveOut = async (oldTenant, session = null) => {
+  if (!oldTenant) {
+    throw new Error("oldTenant is required to create a fresh tenant account.");
+  }
+
+  const normalizedEmail = oldTenant.email?.toLowerCase().trim();
+  const phone = oldTenant.phone?.trim();
+  const aadhaarNumber = oldTenant.aadhaarNumber?.trim();
+
+  const orConditions = [];
+  if (normalizedEmail) orConditions.push({ email: normalizedEmail });
+  if (phone) orConditions.push({ phone });
+  if (aadhaarNumber) orConditions.push({ aadhaarNumber });
+
+  if (orConditions.length > 0) {
+    const existingActiveQuery = Tenant.findOne({
+      isActive: true,
+      $or: orConditions,
+    });
+    if (session) existingActiveQuery.session(session);
+    const existingActive = await existingActiveQuery;
+
+    if (existingActive) {
+      return existingActive;
+    }
+  }
+
+  const freshData = {
+    fullName: oldTenant.fullName,
+    email: normalizedEmail,
+    phone,
+    aadhaarNumber,
+    address: oldTenant.address || "",
+    profilePicture: oldTenant.profilePicture || "",
+    profilePicturePublicId: oldTenant.profilePicturePublicId || "",
+    isActive: true,
+    owner: null,
+    property: null,
+    unit: null,
+    moveInDate: null,
+    moveOutDate: null,
+    moveOutRequest: {
+      status: "none",
+      requestedAt: null,
+      expiresAt: null,
+      requestedMoveOutDate: null,
+      reviewedAt: null,
+      rejectionReason: "",
+    },
+    tokenVersion: 0,
+    contactVerified: Boolean(oldTenant.contactVerified),
+  };
+
+  try {
+    const createOptions = session ? { session } : {};
+    const [freshTenant] = await Tenant.create([freshData], createOptions);
+    return freshTenant;
+  } catch (error) {
+    if (error.code === 11000 && orConditions.length > 0) {
+      const fallbackQuery = Tenant.findOne({
+        isActive: true,
+        $or: orConditions,
+      });
+      if (session) fallbackQuery.session(session);
+      const fallback = await fallbackQuery;
+      if (fallback) {
+        return fallback;
+      }
+    }
+    throw error;
+  }
+};

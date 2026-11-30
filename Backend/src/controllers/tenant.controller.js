@@ -10,7 +10,7 @@ import {
   sendTenancyNotificationEmails,
   sendSignupEmails,
 } from "../utils/email.js";
-import { expireStaleMoveOut } from "../utils/moveOut.js";
+import { expireStaleMoveOut, createFreshTenantAfterMoveOut } from "../utils/moveOut.js";
 
 // HELPERS
 
@@ -951,6 +951,8 @@ export const tenantLogout = async (req, res) => {
 // --------------------------------------------------
 
 export const moveOutTenant = async (req, res) => {
+  let session;
+
   try {
     const { propertyId, tenantId } = req.params;
 
@@ -977,54 +979,95 @@ export const moveOutTenant = async (req, res) => {
       });
     }
 
-    const tenant = await Tenant.findOne({
-      _id: tenantId,
-      property: propertyId,
-      owner: req.user._id,
-      isActive: true,
+    session = await mongoose.startSession();
+
+    let movedOutTenant;
+    let updatedUnit;
+    let freshTenant;
+
+    await session.withTransaction(async () => {
+      const tenant = await Tenant.findOne({
+        _id: tenantId,
+        property: propertyId,
+        owner: req.user._id,
+        isActive: true,
+      }).session(session);
+
+      if (!tenant) {
+        const error = new Error("Active tenant not found!");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const unit = await Unit.findOne({
+        _id: tenant.unit,
+        property: propertyId,
+      }).session(session);
+
+      if (!unit) {
+        const error = new Error("Tenant's unit not found!");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      // End tenancy and invalidate existing tenant sessions
+      tenant.isActive = false;
+      tenant.moveOutDate = new Date();
+      tenant.tokenVersion += 1;
+      if (tenant.moveOutRequest) {
+        tenant.moveOutRequest.status = "approved";
+        tenant.moveOutRequest.reviewedAt = new Date();
+      }
+
+      // Make unit available
+      unit.status = "available";
+
+      await tenant.save({ session });
+      await unit.save({ session });
+
+      freshTenant = await createFreshTenantAfterMoveOut(tenant, session);
+
+      await RentalRequest.updateMany(
+        {
+          tenant: tenant._id,
+          status: { $in: ["Pending", "Approved"] },
+        },
+        {
+          $set: {
+            tenant: freshTenant._id,
+          },
+        },
+        { session },
+      );
+
+      movedOutTenant = tenant;
+      updatedUnit = unit;
     });
-
-    if (!tenant) {
-      return res.status(404).json({
-        message: "Active tenant not found!",
-      });
-    }
-
-    const unit = await Unit.findOne({
-      _id: tenant.unit,
-      property: propertyId,
-    });
-
-    if (!unit) {
-      return res.status(404).json({
-        message: "Tenant's unit not found!",
-      });
-    }
-
-    // End tenancy and invalidate existing tenant sessions
-    tenant.isActive = false;
-    tenant.moveOutDate = new Date();
-    tenant.tokenVersion += 1;
-
-    await tenant.save();
-
-    // Make unit available
-    unit.status = "available";
-    await unit.save();
 
     return res.status(200).json({
       message: "Tenant moved out successfully!",
       data: {
-        tenant: safeTenantData(tenant),
-        unit,
+        tenant: safeTenantData(movedOutTenant),
+        unit: updatedUnit,
+        freshTenant: safeTenantData(freshTenant),
       },
     });
   } catch (error) {
     console.error("Move out tenant error:", error);
 
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        message: error.message,
+      });
+    }
+
     return res.status(500).json({
       message: "Unable to move out tenant!",
     });
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 };
 
@@ -1448,47 +1491,20 @@ export const approveMoveOutRequest = async (req, res) => {
       await tenant.save({ session });
       await unit.save({ session });
 
-      const hasOpenRequests = await RentalRequest.exists({
-        tenant: tenant._id,
-        status: { $in: ["Pending", "Approved"] },
-      }).session(session);
+      const freshTenant = await createFreshTenantAfterMoveOut(tenant, session);
 
-      if (hasOpenRequests) {
-        const [newTenant] = await Tenant.create(
-          [
-            {
-              fullName: tenant.fullName,
-              email: tenant.email,
-              phone: tenant.phone,
-              aadhaarNumber: tenant.aadhaarNumber,
-              address: tenant.address || "",
-              profilePicture: tenant.profilePicture || "",
-              profilePicturePublicId: tenant.profilePicturePublicId || "",
-              tokenVersion: 0,
-              contactVerified: false,
-              isActive: true,
-              moveOutRequest: { status: "none" },
-              owner: null,
-              property: null,
-              unit: null,
-            },
-          ],
-          { session },
-        );
-
-        await RentalRequest.updateMany(
-          {
-            tenant: tenant._id,
-            status: { $in: ["Pending", "Approved"] },
+      await RentalRequest.updateMany(
+        {
+          tenant: tenant._id,
+          status: { $in: ["Pending", "Approved"] },
+        },
+        {
+          $set: {
+            tenant: freshTenant._id,
           },
-          {
-            $set: {
-              tenant: newTenant._id,
-            },
-          },
-          { session },
-        );
-      }
+        },
+        { session },
+      );
 
       approvedTenant = tenant;
     });

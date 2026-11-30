@@ -36,6 +36,28 @@ apiClient.interceptors.response.use(
       }
     }
 
+    const status = error.response?.status;
+    const msg = error.response?.data?.message;
+
+    if (
+      (status === 401 || status === 403) &&
+      (msg === "Your account is inactive." ||
+        msg === "Session expired. Please login again.")
+    ) {
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        try {
+          sessionStorage.setItem(
+            "authNotice",
+            "Your move-out was approved or your session ended. Please log in again to continue."
+          );
+        } catch {
+          // ignore storage access restrictions
+        }
+        window.location.assign("/login");
+        return Promise.reject(error);
+      }
+    }
+
     if (
       error.response?.status === 401 ||
       error.response?.status === 403

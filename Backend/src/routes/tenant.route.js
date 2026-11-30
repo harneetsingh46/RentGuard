@@ -65,6 +65,13 @@ router.get("/:propertyId/tenants/:tenantId", protect, blockUnverifiedOwner, getO
 
 router.put("/:propertyId/tenants/:tenantId", protect, blockUnverifiedOwner, updateTenant);
 
+router.patch(
+  "/:propertyId/tenants/:tenantId/move-out",
+  protect,
+  blockUnverifiedOwner,
+  moveOutTenant,
+);
+
 router.get("/me", protect, getMyProfile);
 
 router.get("/dashboard", protect, getTenantDashboard);

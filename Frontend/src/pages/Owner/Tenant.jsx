@@ -252,6 +252,13 @@ const Tenant = () => {
         `/property/${request.property}/move-out-requests/${request._id}/approve`
       )
 
+      setMoveOutRequests((prev) =>
+        prev.filter((r) => r._id !== request._id && r.tenant?._id !== request._id)
+      )
+      setTenants((prev) =>
+        prev.filter((t) => t._id !== request._id && t._id !== request.tenant?._id)
+      )
+
       setApprovalRequest(null)
 
       notify.success(

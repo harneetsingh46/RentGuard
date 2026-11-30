@@ -13,6 +13,19 @@ export const Login = () => {
     const [resendSeconds, setResendSeconds] = useState(0);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const [authNotice, setAuthNotice] = useState("");
+
+    useEffect(() => {
+        try {
+            const notice = sessionStorage.getItem("authNotice");
+            if (notice) {
+                setAuthNotice(notice);
+                sessionStorage.removeItem("authNotice");
+            }
+        } catch {
+            // ignore
+        }
+    }, []);
 
     // Resend OTP countdown
     useEffect(() => {
@@ -142,6 +155,15 @@ export const Login = () => {
                                 Sign in securely using a one-time password.
                             </p>
                         </header>
+
+                        {authNotice && (
+                            <div
+                                role="status"
+                                className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800 sm:text-sm dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+                            >
+                                {authNotice}
+                            </div>
+                        )}
 
                         <form
                             onSubmit={otpSent ? handleVerifyOtp : handleRequestOtp}
