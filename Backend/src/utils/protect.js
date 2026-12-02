@@ -4,13 +4,6 @@ import { User } from "../models/user.model.js";
 import { Tenant } from "../models/tenant.model.js";
 import { Admin } from "../models/admin.model.js";
 
-const clearCookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-  path: "/",
-};
-
 export const protect = async (req, res, next) => {
   try {
     const token = req.cookies?.token;
@@ -50,7 +43,6 @@ export const protect = async (req, res, next) => {
     }
 
     if (!account.isActive) {
-      res.clearCookie("token", clearCookieOptions);
       return res.status(403).json({
         message: "Your account is inactive.",
       });
@@ -60,7 +52,6 @@ export const protect = async (req, res, next) => {
       account.tokenVersion === undefined ||
       decoded.tokenVersion !== account.tokenVersion
     ) {
-      res.clearCookie("token", clearCookieOptions);
       return res.status(401).json({
         message: "Session expired. Please login again.",
       });

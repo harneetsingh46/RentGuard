@@ -453,7 +453,6 @@ export const recordCashPayment = async (req, res) => {
     const tenant = await Tenant.findOne({
       _id: tenantId,
       owner: req.user._id,
-      isActive: true,
     });
 
     if (!tenant) {

@@ -271,9 +271,13 @@ const Tenant = () => {
         err.response?.data?.message ||
         "Unable to approve the move-out request."
 
-      setApprovalRequest(null)
-      notify.error(message)
-      await getTenants()
+      if (err.response?.data?.code === "MOVE_OUT_UNPAID_BILLS") {
+        setApprovalRequest(null)
+        notify.error(message)
+        await getTenants()
+      } else {
+        notify.error(message)
+      }
     } finally {
       setApprovingRequestId(null)
     }
@@ -301,8 +305,6 @@ const Tenant = () => {
       const message =
         err.response?.data?.message || "Failed to reject move-out request."
       notify.error(message)
-      setRejectMoveOutModal({ open: false, request: null, reason: "" })
-      await getTenants()
     } finally {
       setRejectingMoveOut(false)
     }

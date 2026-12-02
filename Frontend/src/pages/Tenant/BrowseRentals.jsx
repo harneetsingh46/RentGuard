@@ -117,17 +117,6 @@ const BrowseRentals = () => {
 
   useEffect(() => {
     loadData();
-
-    const handleFocus = () => {
-      fetchTenantStatus().then((unitObj) => {
-        fetchMyApplications(unitObj);
-      });
-    };
-
-    window.addEventListener("focus", handleFocus);
-    return () => {
-      window.removeEventListener("focus", handleFocus);
-    };
   }, []);
 
   // Filter listings by property name, address, unit name, unit type, description, or facilities
